@@ -4,12 +4,13 @@ An enterprise-grade, modern Event Management Platform operating **100% offline**
 
 ---
 
-## 🌐 Website Running URL & Port Information
+## 🌐 Live Demo & Local Access Information
 
-| URL / Address | Port | Access Purpose |
+| Deployment / Address | Access Purpose | Link |
 | :--- | :--- | :--- |
-| **http://localhost:8000** | **`8000`** | Main Application UI & API Service |
-| **http://localhost:8000/docs** | **`8000`** | Interactive OpenAPI / Swagger API Docs |
+| 🚀 **Live Netlify Demo** | Production Static Showcase | [https://shiny-cascaron-fee217.netlify.app/#events](https://shiny-cascaron-fee217.netlify.app/#events) |
+| 💻 **Local App UI & API** | Local Full-Stack Application | `http://localhost:8000` (Port `8000`) |
+| 📚 **Interactive Swagger API Docs** | OpenAPI Explorer & Endpoints | `http://localhost:8000/docs` (Port `8000`) |
 
 ---
 
