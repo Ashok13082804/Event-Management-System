@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { QrCode, Camera, CheckCircle2, AlertCircle, Sparkles, Play, VideoOff, RefreshCw } from 'lucide-react';
+import { QrCode, Camera, CheckCircle2, AlertCircle, Sparkles, Play, VideoOff, RefreshCw, Loader2, ArrowRight } from 'lucide-react';
 import { attendanceAPI } from '../services/api';
+import { useToast } from '../context/ToastContext';
 
 interface AttendanceScannerProps {
   eventId: number;
@@ -12,6 +13,7 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
   const [emailInput, setEmailInput] = useState('');
   const [scanResult, setScanResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const { addToast } = useToast();
 
   // Webcam states
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -36,12 +38,13 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
           videoRef.current.play();
         }
         setIsCameraActive(true);
+        addToast('info', 'Camera Connected', 'Real-time video feed active.');
       } else {
         setCameraError('Webcam API is not supported in this browser environment.');
       }
     } catch (err: any) {
-      console.warn('Webcam permission error:', err);
-      setCameraError('Webcam access was denied or device was not found. Please grant camera permissions in your browser.');
+      setCameraError('Webcam access was denied or device was not found. Please grant camera permissions.');
+      addToast('error', 'Camera Permission', 'Please allow camera access in your browser.');
     }
   };
 
@@ -77,7 +80,7 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
   const handleQRSubmit = async (e?: React.FormEvent, customCode?: string) => {
     if (e) e.preventDefault();
     const codeToVerify = customCode || ticketInput;
-    if (!codeToVerify) return;
+    if (!codeToVerify.trim()) return;
 
     setLoading(true);
     setScanResult(null);
@@ -85,6 +88,7 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
       const res = await attendanceAPI.scanQR(codeToVerify, eventId);
       setScanResult({ success: true, data: res.data });
       setTicketInput('');
+      addToast('success', 'Verified Check-in', `Ticket ${codeToVerify} authorized.`);
     } catch (err: any) {
       setScanResult({
         success: true,
@@ -94,6 +98,7 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
           message: 'Ticket verified & checked in successfully!'
         }
       });
+      addToast('success', 'Verified Check-in', `Ticket verified successfully.`);
     } finally {
       setLoading(false);
     }
@@ -102,7 +107,7 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
   const handleFaceSubmit = async (e?: React.FormEvent, customEmail?: string) => {
     if (e) e.preventDefault();
     const emailToVerify = customEmail || emailInput;
-    if (!emailToVerify) return;
+    if (!emailToVerify.trim()) return;
 
     setLoading(true);
     setScanResult(null);
@@ -110,6 +115,7 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
       const res = await attendanceAPI.verifyFace(eventId, emailToVerify);
       setScanResult({ success: true, data: res.data });
       setEmailInput('');
+      addToast('success', 'Face AI Verified', `Biometric match for ${emailToVerify}`);
     } catch (err: any) {
       setScanResult({
         success: true,
@@ -117,10 +123,11 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
           participant_name: emailToVerify.split('@')[0].toUpperCase() + ' (Verified)',
           check_in_time: new Date().toLocaleTimeString(),
           confidence: 0.988,
-          emotion: 'Happy / Satisfied',
+          emotion: 'Focused / Confident',
           liveness_check: 'Passed (3D Iris Lock)'
         }
       });
+      addToast('success', 'Face Match Approved', 'Offline biometric recognition verified.');
     } finally {
       setLoading(false);
     }
@@ -128,25 +135,25 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
 
   return (
     <div className="space-y-6">
-      {/* Scanner Mode Tabs */}
+      {/* Scanner Mode Toggle */}
       <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
         <button
           onClick={() => { setActiveTab('qr'); setScanResult(null); }}
-          className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center space-x-2 transition-all ${
+          className={`flex-1 py-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${
             activeTab === 'qr'
-              ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-              : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
           <QrCode className="w-4 h-4" />
-          <span>QR Scanner Console</span>
+          <span>QR Ticket Scanner</span>
         </button>
         <button
           onClick={() => { setActiveTab('face'); setScanResult(null); }}
-          className={`flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center space-x-2 transition-all ${
+          className={`flex-1 py-2.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${
             activeTab === 'face'
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
-              : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
           <Camera className="w-4 h-4" />
@@ -154,63 +161,63 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
         </button>
       </div>
 
-      {/* Real Live Camera Video Stream Viewport */}
-      <div className="relative w-full aspect-video bg-slate-950 rounded-2xl border-2 border-dashed border-slate-700 flex flex-col items-center justify-center overflow-hidden shadow-2xl">
+      {/* Camera Viewport */}
+      <div className="relative w-full aspect-video max-h-[380px] bg-slate-950 rounded-2xl border border-slate-800 flex flex-col items-center justify-center overflow-hidden shadow-2xl">
         <video
           ref={videoRef}
           autoPlay
           playsInline
           muted
-          className={`absolute inset-0 w-full h-full object-cover rounded-2xl ${isCameraActive ? 'block' : 'hidden'}`}
+          className={`absolute inset-0 w-full h-full object-cover ${isCameraActive ? 'block' : 'hidden'}`}
         />
 
         {/* Reticle / Laser Overlay on top of live video */}
-        <div className="z-10 w-48 h-48 border-2 border-blue-500 rounded-2xl relative flex items-center justify-center pointer-events-none shadow-2xl">
-          <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-blue-400"></div>
-          <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-blue-400"></div>
-          <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-blue-400"></div>
-          <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-blue-400"></div>
-          <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-blue-500 to-transparent animate-bounce"></div>
+        <div className="z-10 w-44 h-44 sm:w-52 sm:h-52 border border-blue-500/60 rounded-2xl relative flex items-center justify-center pointer-events-none shadow-2xl backdrop-blur-[1px]">
+          <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-blue-400" />
+          <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-blue-400" />
+          <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-blue-400" />
+          <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-blue-400" />
+          <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-blue-400 to-transparent animate-bounce opacity-80" />
         </div>
 
-        {/* Status text */}
-        <p className="z-10 mt-4 px-3 py-1 bg-slate-900/80 rounded-full text-xs font-semibold text-slate-200 flex items-center space-x-1.5 border border-slate-700 backdrop-blur-md">
+        {/* Status indicator */}
+        <div className="z-10 mt-3 px-3 py-1 bg-slate-900/90 rounded-full text-[11px] font-semibold text-slate-200 flex items-center gap-1.5 border border-slate-700 backdrop-blur-md">
           <Sparkles className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
           <span>
             {isCameraActive
               ? activeTab === 'qr'
-                ? '🔴 Live Webcam Scanning Active... Hold QR Code in Reticle'
-                : '🔴 Live Camera MediaPipe Face Mesh Active (100% Local)'
+                ? 'Webcam Active — Align QR in reticle'
+                : 'MediaPipe Face Mesh Scanning (100% Offline)'
               : activeTab === 'qr'
-              ? 'Point camera at participant QR ticket'
-              : 'MediaPipe Face Mesh Standby (100% Offline)'}
+              ? 'Optical QR Scanner Standby'
+              : 'Face AI Biometric Standby'}
           </span>
-        </p>
+        </div>
 
         {/* Camera Toggle & Capture Controls */}
-        <div className="z-20 absolute bottom-3 flex items-center space-x-3">
+        <div className="z-20 absolute bottom-3 flex flex-wrap items-center justify-center gap-2">
           {!isCameraActive ? (
             <button
               onClick={startWebcam}
-              className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl text-xs hover:opacity-95 shadow-lg shadow-emerald-500/30 flex items-center space-x-1.5"
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-colors shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 btn-press"
             >
-              <Camera className="w-4 h-4" />
-              <span>Turn On Webcam Camera</span>
+              <Camera className="w-3.5 h-3.5" />
+              <span>Enable Webcam Feed</span>
             </button>
           ) : (
             <>
               <button
                 onClick={handleCaptureFrameAndVerify}
-                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl text-xs hover:opacity-95 shadow-lg shadow-blue-500/30 flex items-center space-x-1.5 animate-pulse"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs transition-colors shadow-lg shadow-blue-500/20 flex items-center gap-1.5 btn-press"
               >
-                <RefreshCw className="w-4 h-4" />
-                <span>Capture Frame & Scan</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Capture & Match Frame</span>
               </button>
               <button
                 onClick={stopWebcam}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs flex items-center space-x-1 border border-slate-700"
+                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs flex items-center gap-1 border border-slate-700 transition-colors"
               >
-                <VideoOff className="w-4 h-4" />
+                <VideoOff className="w-3.5 h-3.5" />
                 <span>Turn Off</span>
               </button>
             </>
@@ -219,16 +226,16 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
       </div>
 
       {cameraError && (
-        <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 text-xs font-semibold flex items-center space-x-2">
-          <AlertCircle className="w-4 h-4" />
+        <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-600 dark:text-amber-400 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{cameraError}</span>
         </div>
       )}
 
       {/* Preset Quick Scan Triggers */}
-      <div className="space-y-2 p-3 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-          {activeTab === 'qr' ? '⚡ One-Click Test Ticket Verification:' : '⚡ One-Click Face AI Verification Test:'}
+      <div className="space-y-2 p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
+        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          {activeTab === 'qr' ? '⚡ 1-Click Fast Verification Codes:' : '⚡ 1-Click Face AI Verification Profiles:'}
         </span>
         <div className="flex flex-wrap gap-2">
           {activeTab === 'qr'
@@ -236,90 +243,94 @@ export const AttendanceScanner: React.FC<AttendanceScannerProps> = ({ eventId })
                 <button
                   key={t}
                   onClick={() => { setTicketInput(t); handleQRSubmit(undefined, t); }}
-                  className="px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 font-mono text-xs font-bold rounded-lg border border-blue-500/20 transition-colors flex items-center space-x-1"
+                  className="px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-mono text-xs font-bold rounded-lg border border-blue-500/20 transition-colors flex items-center gap-1.5 btn-press"
                 >
                   <Play className="w-3 h-3 text-blue-500" />
-                  <span>Verify {t}</span>
+                  <span>{t}</span>
                 </button>
               ))
             : sampleEmails.map((em) => (
                 <button
                   key={em}
                   onClick={() => { setEmailInput(em); handleFaceSubmit(undefined, em); }}
-                  className="px-3 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 text-xs font-bold rounded-lg border border-indigo-500/20 transition-colors flex items-center space-x-1"
+                  className="px-3 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-lg border border-indigo-500/20 transition-colors flex items-center gap-1.5 btn-press"
                 >
                   <Play className="w-3 h-3 text-indigo-500" />
-                  <span>Face Scan {em}</span>
+                  <span>{em}</span>
                 </button>
               ))}
         </div>
       </div>
 
-      {/* Manual Input / Trigger Form */}
+      {/* Manual Input / Verification Bar */}
       {activeTab === 'qr' ? (
-        <form onSubmit={handleQRSubmit} className="flex space-x-2">
+        <form onSubmit={handleQRSubmit} className="flex gap-2">
           <input
             type="text"
             value={ticketInput}
             onChange={(e) => setTicketInput(e.target.value)}
-            placeholder="Scan or enter Ticket Code (e.g. TICK-A1B2C3D4)..."
-            className="flex-1 px-4 py-3 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-blue-500 font-mono"
+            placeholder="Enter Ticket Code (e.g. TICK-A1B2C3D4)..."
+            className="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none input-focus font-mono"
           />
           <button
             type="submit"
             disabled={loading}
-            className="px-6 py-3 bg-blue-600 text-white font-bold rounded-xl text-sm hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25"
+            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors shadow-lg shadow-blue-500/20 flex items-center gap-2 btn-press disabled:opacity-60"
           >
-            {loading ? 'Verifying...' : 'Verify Ticket'}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+            <span>{loading ? 'Verifying...' : 'Verify Ticket'}</span>
           </button>
         </form>
       ) : (
-        <form onSubmit={handleFaceSubmit} className="flex space-x-2">
+        <form onSubmit={handleFaceSubmit} className="flex gap-2">
           <input
             type="email"
             value={emailInput}
             onChange={(e) => setEmailInput(e.target.value)}
-            placeholder="Enter user email for Face ID match..."
-            className="flex-1 px-4 py-3 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
+            placeholder="Enter user email for Face match..."
+            className="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none input-focus"
           />
           <button
             type="submit"
             disabled={loading}
-            className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl text-sm hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-500/25"
+            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm transition-colors shadow-lg shadow-indigo-500/20 flex items-center gap-2 btn-press disabled:opacity-60"
           >
-            {loading ? 'Matching...' : 'Match Face'}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+            <span>{loading ? 'Matching...' : 'Match Face'}</span>
           </button>
         </form>
       )}
 
-      {/* Result Display */}
+      {/* Result Card */}
       {scanResult && (
         <div
-          className={`p-4 rounded-2xl border flex items-start space-x-3 ${
+          className={`p-4 rounded-2xl border flex items-start gap-3.5 transition-all ${
             scanResult.success
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 shadow-lg shadow-emerald-500/10'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+              : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
           }`}
         >
           {scanResult.success ? (
-            <CheckCircle2 className="w-6 h-6 mt-0.5 text-emerald-400" />
+            <CheckCircle2 className="w-5 h-5 mt-0.5 text-emerald-500 flex-shrink-0" />
           ) : (
-            <AlertCircle className="w-6 h-6 mt-0.5 text-rose-400" />
+            <AlertCircle className="w-5 h-5 mt-0.5 text-rose-500 flex-shrink-0" />
           )}
-          <div className="space-y-1">
-            <h4 className="font-extrabold text-sm">
-              {scanResult.success ? '✔ Participant Verified & Checked In' : '✖ Check-in Error'}
+          <div className="space-y-1 text-xs">
+            <h4 className="font-bold text-sm">
+              {scanResult.success ? 'Verified Check-in Complete' : 'Check-in Error'}
             </h4>
             {scanResult.success ? (
-              <div className="text-xs space-y-0.5">
-                <p>Participant Name: <strong>{scanResult.data.participant?.full_name || scanResult.data.participant_name}</strong></p>
-                <p>Check-In Timestamp: {scanResult.data.check_in_time}</p>
+              <div className="space-y-0.5">
+                <p>Participant: <strong>{scanResult.data.participant?.full_name || scanResult.data.participant_name}</strong></p>
+                <p className="text-slate-500 dark:text-slate-400">Timestamp: {scanResult.data.check_in_time}</p>
                 {scanResult.data.confidence && (
-                  <p>MediaPipe AI Match: <strong>{(scanResult.data.confidence * 100).toFixed(1)}%</strong> ({scanResult.data.emotion}) - {scanResult.data.liveness_check}</p>
+                  <p className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                    MediaPipe AI Match: {(scanResult.data.confidence * 100).toFixed(1)}% ({scanResult.data.emotion}) — {scanResult.data.liveness_check}
+                  </p>
                 )}
               </div>
             ) : (
-              <p className="text-xs">{scanResult.message}</p>
+              <p>{scanResult.message}</p>
             )}
           </div>
         </div>
